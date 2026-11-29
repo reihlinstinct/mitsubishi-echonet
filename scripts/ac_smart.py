@@ -250,6 +250,8 @@ def encrypt_xml(plaintext: str) -> str:
 
 def decrypt_xml(payload_b64: str) -> str:
     raw = base64.b64decode(payload_b64)
+    if len(raw) % 16:
+        raise ValueError("truncated /smart payload: not a whole number of AES blocks")
     plain = _iso7816_unpad(_cbc_decrypt(KEY, raw[:16], raw[16:]))
     return plain.decode("utf-8", errors="ignore")
 
@@ -279,7 +281,10 @@ def post_smart(ip: str, payload_xml: str, timeout: float = 5.0) -> str:
     root = ET.fromstring(text)
     if not root.text:
         raise RuntimeError("empty response from adapter")
-    return decrypt_xml(root.text)
+    try:
+        return decrypt_xml(root.text)
+    except ValueError as exc:
+        raise RuntimeError(f"unreadable response from adapter: {exc}") from exc
 
 
 def calc_fcc(payload: bytes) -> int:
