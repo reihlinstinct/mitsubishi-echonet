@@ -559,6 +559,30 @@ class TestMonitor:
         assert ac_smart.cmd_monitor(self._args(str(out), count=1), sleep=lambda s: None) == 0
         assert len(out.read_text().splitlines()) == 2  # header + one good sample
 
+    def test_truncated_reply_is_skipped(self, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import base64
+
+        short = base64.b64encode(bytes(20)).decode("ascii")
+        # Drive the real post_smart through a stubbed transport instead.
+        class _Resp:
+            def __init__(self, text: str) -> None:
+                self.text = text
+
+            def read(self) -> bytes:
+                return self.text.encode()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a: object) -> None:
+                return None
+
+        replies = [f"<ESV>{short}</ESV>", "<ESV>" + ac_smart.encrypt_xml(STATUS_XML) + "</ESV>"]
+        monkeypatch.setattr(ac_smart._OPENER, "open", lambda *a, **k: _Resp(replies.pop(0)))
+        out = tmp_path / "log.csv"
+        assert ac_smart.cmd_monitor(self._args(str(out), count=1), sleep=lambda s: None) == 0
+        assert len(out.read_text().splitlines()) == 2
+
 
 def test_python_version_guard_rejects_old(monkeypatch):
     monkeypatch.setattr(ac_smart.sys, "version_info", (3, 10, 9))
@@ -572,3 +596,11 @@ def test_python_version_guard_rejects_old(monkeypatch):
 
 def test_python_version_guard_accepts_current():
     ac_smart._check_python_version()  # no SystemExit on a supported interpreter
+
+
+class TestTruncatedPayload:
+    def test_partial_block_raises_value_error(self) -> None:
+        import base64
+
+        with pytest.raises(ValueError):
+            ac_smart.decrypt_xml(base64.b64encode(bytes(20)).decode("ascii"))
