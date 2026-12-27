@@ -150,3 +150,11 @@ class TestQueryEchonetFlag:
         bad = smart.SmartResult(True, 200, "<ESV>!!!</ESV>", None)
         monkeypatch.setattr(smart, "post_smart", lambda *a, **kw: bad)
         assert smart.query_echonet_flag("192.0.2.10") is None
+
+    def test_truncated_reply_returns_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import base64
+
+        short = base64.b64encode(bytes(20)).decode("ascii")
+        bad = smart.SmartResult(True, 200, f"<ESV>{short}</ESV>", None)
+        monkeypatch.setattr(smart, "post_smart", lambda *a, **kw: bad)
+        assert smart.query_echonet_flag("192.0.2.10") is None
