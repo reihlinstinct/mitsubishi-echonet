@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from mitsubishi_echonet import smart, smart_crypto
 
 # FIPS-197 Appendix C.1 AES-128 example.
@@ -44,3 +46,12 @@ class TestXmlCrypto:
             _esv_body(smart.DISABLE_ECHONET_PAYLOAD), smart.ADAPTER_KEY
         )
         assert "<ECHONET>OFF</ECHONET>" in plain
+
+
+class TestTruncatedPayload:
+    def test_partial_block_raises_value_error(self) -> None:
+        import base64
+
+        payload = base64.b64encode(bytes(20)).decode("ascii")  # IV + 4 stray bytes
+        with pytest.raises(ValueError):
+            smart_crypto.decrypt_xml(payload, smart.ADAPTER_KEY)
