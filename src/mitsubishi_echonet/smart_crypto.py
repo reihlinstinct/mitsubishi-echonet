@@ -185,5 +185,7 @@ def encrypt_xml(plaintext: str, key: bytes) -> str:
 
 def decrypt_xml(payload_b64: str, key: bytes) -> str:
     raw = base64.b64decode(payload_b64)
+    if len(raw) % 16:
+        raise ValueError("truncated /smart payload: not a whole number of AES blocks")
     plain = _iso7816_unpad(_cbc_decrypt(key, raw[:16], raw[16:]))
     return plain.decode("utf-8", errors="ignore")
